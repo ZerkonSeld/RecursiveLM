@@ -110,7 +110,7 @@ class SessionRepository(
     /** Bounded recent messages (oldest-first). Keeps long chats from loading every
      *  row into memory at once. */
     suspend fun messagesLimited(sessionId: String, limit: Int): List<ChatMessage> =
-        db.dao().recentMessages(sessionId, limit).map { it.toChatMessageCached() }
+        db.dao().recentMessages(sessionId, limit).asReversed().map { it.toChatMessageCached() }
 
     /** One message by id, without loading the whole session. */
     suspend fun messageById(sessionId: String, messageId: String): ChatMessage? =
