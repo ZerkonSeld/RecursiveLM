@@ -107,6 +107,9 @@ class SessionRepository(
     suspend fun messages(sessionId: String): List<ChatMessage> =
         db.dao().messages(sessionId).map { it.toChatMessageCached() }
 
+    /** Message ids only, without loading or decoding message bodies. */
+    suspend fun messageIds(sessionId: String): List<String> = db.dao().messageIds(sessionId)
+
     /** Bounded recent messages (oldest-first). Keeps long chats from loading every
      *  row into memory at once. */
     suspend fun messagesLimited(sessionId: String, limit: Int): List<ChatMessage> =
