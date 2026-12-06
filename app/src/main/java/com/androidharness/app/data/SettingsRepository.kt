@@ -253,6 +253,12 @@ data class AppSettings(
     val cavemanInstalled: Boolean = false,
     val cavemanIntensity: com.androidharness.app.caveman.CavemanIntensity = com.androidharness.app.caveman.CavemanIntensity.OFF,
     val cavemanWenyan: Boolean = false,
+    /** After a run finishes, the agent reviews its own work and self-improves across turns. */
+    val selfImprovementEnabled: Boolean = false,
+    /** How many improvement rounds per completed run. */
+    val selfImprovementMaxRounds: Int = 5,
+    /** Areas the agent may improve: prompts, skills, config, code, workflow. */
+    val selfImprovementFocus: List<String> = emptyList(),
 ) {
     /** Backwards-compat accessor: timeout in seconds (for old callers / backups). */
     val voiceAutoSendTimeoutSeconds: Int get() = voiceAutoSendTimeoutMs / 1000

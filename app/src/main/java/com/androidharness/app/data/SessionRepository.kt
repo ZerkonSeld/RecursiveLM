@@ -107,6 +107,19 @@ class SessionRepository(
     suspend fun messages(sessionId: String): List<ChatMessage> =
         db.dao().messages(sessionId).map { it.toChatMessageCached() }
 
+    /** Bounded recent messages (oldest-first). Keeps long chats from loading every
+     *  row into memory at once. */
+    suspend fun messagesLimited(sessionId: String, limit: Int): List<ChatMessage> =
+        db.dao().recentMessages(sessionId, limit).map { it.toChatMessageCached() }
+
+    /** One message by id, without loading the whole session. */
+    suspend fun messageById(sessionId: String, messageId: String): ChatMessage? =
+        db.dao().messageById(sessionId, messageId)?.toChatMessageCached()
+
+    /** Last assistant message text, without loading the whole session. */
+    suspend fun lastAssistantMessageText(sessionId: String): String? =
+        db.dao().lastAssistantMessageText(sessionId)
+
     /** Ids of this chat's saved answers, so each answer's bookmark reflects the stored state. */
     fun savedAnswerIds(sessionId: String): Flow<Set<String>> =
         db.dao().savedAnswerIds(sessionId).map { it.toSet() }.distinctUntilChanged().flowOn(Dispatchers.IO)

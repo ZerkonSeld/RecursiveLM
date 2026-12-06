@@ -70,6 +70,8 @@ class RunManager(
     private val repoMap: com.androidharness.app.repomap.RepoMapCache? = null,
     private val chatModels: com.androidharness.app.data.ChatModelRepository =
         com.androidharness.app.data.ChatModelRepository(settings, providers, sessions),
+    /** Self-improvement runs after completed chats when enabled. */
+    private val selfImprovement: SelfImprovementManager,
     private val canRun: suspend () -> Boolean = { true },
 ) {
 
@@ -770,9 +772,7 @@ class RunManager(
                     .onFailure { failure -> live.update { it.copy(error = "Could not save progress: ${failure.message}") } }
                 RuntimeNotifier.setSessionPrompts(sid, emptyList())
                 val planText = if (mode == AgentMode.PLAN && completed) {
-                    runCatching {
-                        sessions.messages(sid).lastOrNull { it.role == Role.ASSISTANT }?.text
-                    }.getOrNull()
+                    runCatching { sessions.lastAssistantMessageText(sid) }.getOrNull()
                 } else null
                 lingerJobs.remove(sid)?.cancel()
                 val pendingPlan = planText?.takeIf { t -> t.isNotBlank() }
@@ -839,7 +839,16 @@ class RunManager(
                 kotlinx.coroutines.withContext(Dispatchers.IO) { workspaceGuard.withLock {
                     dropDeliveredSteering(sid)
                     when (val action = followUps.next(ended)) {
-                        null -> Unit
+                        null -> {
+                            // A clean, idle end with nothing queued and no goal to check:
+                            // if self-improvement is on, the agent reviews its own work and improves.
+                            val chat = controls.flow(sid).value
+                            if (chat.completed && chat.status == "idle" && chat.reason == null &&
+                                chat.queue.isEmpty() && chat.goal?.checking != true &&
+                                settings.settings.first().selfImprovementEnabled) {
+                                selfImprovement.improveAfterRun(sid, apiKey, runConfig, contextLimit)
+                            }
+                        }
                         // Judged outside the lock, so a slow check never holds up other chats.
                         RunFollowUps.Action.CheckGoal -> checkGoal = true
                         else -> try {
@@ -1341,7 +1350,7 @@ class RunManager(
         val queue = controls.flow(sessionId).value.queue
             .filter { (it.steering ?: fallback) == com.androidharness.app.data.SteeringMode.AH_AUTO }
         if (queue.isEmpty()) return@SteeringInbox emptyList()
-        val saved = sessions.messages(sessionId).mapNotNullTo(HashSet()) { it.id }
+        val saved = sessions.messageIds(sessionId).toHashSet()
         val messages = queue.map { prompt ->
             ChatMessage(role = Role.USER, text = prompt.text, id = Steering.messageId(prompt.id), turnId = turnId).also {
                 if (it.id !in saved) sessions.addMessage(sessionId, it, turnId)
@@ -1355,7 +1364,7 @@ class RunManager(
     private suspend fun dropDeliveredSteering(sessionId: String) {
         val queue = controls.flow(sessionId).value.queue
         if (queue.isEmpty()) return
-        val saved = sessions.messages(sessionId).mapNotNullTo(HashSet()) { it.id }
+        val saved = sessions.messageIds(sessionId).toHashSet()
         if (queue.none { Steering.messageId(it.id) in saved }) return
         controls.update(sessionId) { record -> record.copy(queue = record.queue.filterNot { Steering.messageId(it.id) in saved }) }
     }

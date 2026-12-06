@@ -485,11 +485,21 @@ interface HarnessDao {
     @Query("SELECT * FROM messages WHERE sessionId = :sessionId ORDER BY createdAt ASC, rowid ASC")
     suspend fun messages(sessionId: String): List<MessageEntity>
 
+    /** Only the newest [limit] rows, returned oldest-first. Bounds memory on very long chats. */
+    @Query("SELECT * FROM (SELECT * FROM messages WHERE sessionId = :sessionId ORDER BY createdAt DESC, rowid DESC LIMIT :limit) ORDER BY createdAt ASC, rowid ASC")
+    suspend fun recentMessages(sessionId: String, limit: Int): List<MessageEntity>
+
     @Query("SELECT text FROM messages WHERE sessionId = :sessionId AND role = 'TOOL' AND toolCallId = :toolCallId ORDER BY createdAt DESC, rowid DESC LIMIT 1")
     suspend fun toolOutput(sessionId: String, toolCallId: String): String?
 
     @Query("SELECT id FROM messages WHERE sessionId = :sessionId ORDER BY createdAt ASC, rowid ASC")
     suspend fun messageIds(sessionId: String): List<String>
+
+    @Query("SELECT * FROM messages WHERE sessionId = :sessionId AND id = :messageId LIMIT 1")
+    suspend fun messageById(sessionId: String, messageId: String): MessageEntity?
+
+    @Query("SELECT text FROM messages WHERE sessionId = :sessionId AND role = 'ASSISTANT' ORDER BY createdAt DESC, rowid DESC LIMIT 1")
+    suspend fun lastAssistantMessageText(sessionId: String): String?
 
     @Query("SELECT MAX(createdAt) FROM messages WHERE sessionId = :sessionId")
     suspend fun lastMessageAt(sessionId: String): Long?

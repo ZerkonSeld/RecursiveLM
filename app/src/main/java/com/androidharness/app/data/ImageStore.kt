@@ -158,6 +158,8 @@ class ImageStore(private val context: Context) {
     fun resolve(ref: com.androidharness.app.core.ImageRef): com.androidharness.app.core.ImageData? {
         val file = File(dir, ref.name)
         if (!file.exists()) return null
+        val size = file.length()
+        if (size > MAX_RESOLVE_BYTES) return null
         return com.androidharness.app.core.ImageData(ref.mime, base64(file))
     }
 
@@ -171,5 +173,9 @@ class ImageStore(private val context: Context) {
     companion object {
         private const val MAX_EDGE = 1568
         private const val ORIGINAL_BYTE_LIMIT = 64L * 1024 * 1024
+        /** A provider request base64-encodes the whole image in memory, so refuse
+         *  anything larger than a few megabytes instead of heap-spiking on a
+         *  high-resolution attachment. */
+        private const val MAX_RESOLVE_BYTES = 4L * 1024 * 1024
     }
 }

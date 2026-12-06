@@ -2,7 +2,6 @@ package com.androidharness.app
 
 import android.app.Application
 import android.content.Context
-import android.webkit.WebView
 import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.room.Room
@@ -43,7 +42,6 @@ class HarnessApp : Application() {
         super.onCreate()
         // Paused LazyColumn prefetch crashes in LayoutNode.onChildRemoved when chat items change.
         ComposeFoundationFlags.isPausableCompositionInPrefetchEnabled = false
-        WebView.enableSlowWholeDocumentDraw()
         // Before any workspace is resolved, so no tool ever sees a filtered shared-storage tree.
         com.androidharness.app.data.env.StorageGate.install(packageName,
             granted = { com.androidharness.app.data.env.StorageAccess.isGranted(this) })
@@ -451,6 +449,10 @@ class AppContainer(val appContext: Context) {
         imageText = imageText,
         imageTextEnabled = { settings.settings.first().readImageText },
     )
+    /** After a run finishes, the agent reviews its own work and self-improves across turns. */
+    val selfImprovement = com.androidharness.app.agent.SelfImprovementManager(
+        engine, sessions, settings, providers, workspace)
+
     val runManager = com.androidharness.app.agent.RunManager(
         context = appContext,
         engine = engine,
@@ -464,6 +466,7 @@ class AppContainer(val appContext: Context) {
         mcp = mcp,
         repoMap = repoMap,
         chatModels = chatModels,
+        selfImprovement = selfImprovement,
         canRun = runtimePolicy::canRun,
     )
     val githubRepositories = com.androidharness.app.github.GitHubWorkspaces(this)
