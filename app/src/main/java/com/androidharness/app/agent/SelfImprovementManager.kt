@@ -7,7 +7,7 @@ import com.androidharness.app.data.SessionRepository
 import com.androidharness.app.data.SettingsRepository
 import com.androidharness.app.workspace.WorkspaceManager
 import com.androidharness.app.llm.ProviderConfig
-import com.androidharness.app.llm.ProviderRepository
+import com.androidharness.app.data.ProviderRepository
 import com.androidharness.app.llm.RequestOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
